@@ -17,11 +17,14 @@ Pi Test Tools（测试用例智能生产平台）官网首页。基于 [Astro](h
 ## 命令
 
 ```bash
+./start.sh        # 一键启动（Linux 部署）：装依赖 → 构建 → 0.0.0.0:4321 提供服务
 npm install
 npm run dev       # 开发：http://localhost:4321
 npm run build     # 构建到 dist/（可直接托管为静态站点）
 npm run preview   # 本地预览构建产物
 ```
+
+`start.sh` 支持环境变量与参数：`PORT=8080 ./start.sh` 自定义端口、`HOST=127.0.0.1` 仅本机访问、`SKIP_BUILD=1` 跳过构建、`--dev` 开发模式、`--help` 查看全部用法。
 
 ## 结构
 
@@ -30,6 +33,7 @@ src/pages/index.astro   # 主页面：设计令牌、样式、内容全部在此
 src/pages/changelog.md  # 更新日志页
 public/                 # logo、favicon 与 shots/ 界面截图
 docs/                   # README 用预览截图
+start.sh                # Linux 一键启动脚本
 astro.config.mjs        # 静态输出配置
 ```
 
