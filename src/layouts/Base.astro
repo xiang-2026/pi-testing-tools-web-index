@@ -1,0 +1,215 @@
+---
+// 全站外壳：文档头、导航、页脚与公共脚本
+// 样式统一由 src/styles/site.css 提供（全局），各页面只负责自己的内容与局部样式
+import "../styles/site.css";
+
+interface Props {
+  title?: string;
+  description?: string;
+  /** 当前页标识，用于导航高亮 */
+  active?: "home" | "changelog";
+}
+
+const {
+  title = "Pi Test Tools - 测试用例智能生产平台",
+  description = "面向测试工程师的 AI 用例生成平台，基于 Pi Agent SDK 二次开发。把「需求分析 → 测试用例」标准化、自动化：七个阶段串成一条可干预、可追溯的流水线，数据全部留在本机。",
+  active = "home",
+} = Astro.props;
+
+// 小节锚点一律用绝对路径：从更新日志页返回时也能正确落到首页对应位置
+const NAV = [
+  { label: "核心能力", href: "/#features" },
+  { label: "生成用例", href: "/#generate" },
+  { label: "知识库", href: "/#knowledge" },
+  { label: "更新日志", href: "/changelog" },
+];
+
+const currentHref = active === "changelog" ? "/changelog" : "";
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/shots/hero-dashboard.webp" />
+    <link rel="icon" href="/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet" />
+    <!-- 主题初始化放在渲染前，避免深色模式闪白 -->
+    <script is:inline>
+      const t = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.dataset.theme = t;
+    </script>
+  </head>
+
+  <body>
+    <div class="backdrop" aria-hidden="true"></div>
+
+    <!-- ======================= 导航 ======================= -->
+    <nav class="nav" id="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="/#top" aria-label="Pi Test Tools 首页">
+          <img src="/logo.webp" alt="Pi Test Tools" />
+          <span>Pi Test Tools</span>
+        </a>
+        <div class="nav-links">
+          {NAV.map((link) => (
+            <a href={link.href} aria-current={link.href === currentHref ? "page" : undefined}>{link.label}</a>
+          ))}
+        </div>
+        <div class="nav-right">
+          <button class="icon-btn" id="themeToggle" aria-label="切换深色 / 浅色主题" title="切换主题">
+            <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+            <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19"/></svg>
+          </button>
+          <a
+            class="icon-btn"
+            href="https://github.com/xiang-2026/Pi-Test-Tools"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="在 GitHub 上查看源码"
+            title="GitHub 仓库"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+          </a>
+          <a class="btn btn-primary btn-sm" href="/#quickstart">快速开始</a>
+        </div>
+      </div>
+    </nav>
+
+    <slot />
+
+    <!-- ======================= 页脚 ======================= -->
+    <footer>
+      <div class="wrap">
+        <div class="foot-grid">
+          <div class="foot-brand">
+            <a class="foot-logo" href="/#top" aria-label="Pi Test Tools 首页">
+              <img src="/logo.webp" alt="" width="32" height="32" />
+              <span>Pi Test Tools</span>
+            </a>
+            <p class="foot-tag"><span class="nowrap">XiangZhiPeng Vibe Coding</span>（氛围编程）作品</p>
+            <div class="foot-social">
+              <a href="https://github.com/xiang-2026/Pi-Test-Tools" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+              </a>
+            </div>
+          </div>
+
+          <div class="foot-col">
+            <ul aria-label="产品">
+              <li><a href="https://openai.com/zh-Hans-CN/codex/" target="_blank" rel="noopener noreferrer">openai官网</a></li>
+              <li><a href="https://claude.com/product/claude-code" target="_blank" rel="noopener noreferrer">claude官网</a></li>
+              <li><a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">gemini官网</a></li>
+            </ul>
+          </div>
+
+          <div class="foot-col">
+            <ul aria-label="资源">
+              <li><a href="https://deepseek.com/" target="_blank" rel="noopener noreferrer">DeepSeek官网</a></li>
+            </ul>
+          </div>
+
+          <div class="foot-col">
+            <ul aria-label="社区">
+              <li><a href="https://github.com/earendil-works/pi" target="_blank" rel="noopener noreferrer">Pi GitHub地址</a></li>
+              <li><a href="https://pi.dev/" target="_blank" rel="noopener noreferrer">Pi官网地址</a></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="foot-bar">
+          <p>© Pi Test Tools. 基于 MIT 协议开源</p>
+        </div>
+      </div>
+    </footer>
+
+    <script is:inline>
+      // 主题切换
+      const btn = document.getElementById("themeToggle");
+      btn?.addEventListener("click", () => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        localStorage.setItem("theme", next);
+      });
+      // 导航滚动态
+      const nav = document.getElementById("nav");
+      const onScroll = () => nav?.classList.toggle("scrolled", window.scrollY > 8);
+      onScroll();
+      window.addEventListener("scroll", onScroll, { passive: true });
+      // 滚动入场
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const io = new IntersectionObserver(
+          (entries) =>
+            entries.forEach((e) => {
+              if (e.isIntersecting) {
+                e.target.classList.add("in");
+                io.unobserve(e.target);
+              }
+            }),
+          { threshold: 0.12 },
+        );
+        document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+      } else {
+        document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
+      }
+      // 截图轮播（生成用例 / 知识库共用）：固定展示位、无交互控件、固定 5 秒切换
+      // 转场策略：旧图保持不透明垫底，新图叠在其上方淡入 —— 中间任何一帧都有一张不透明的图铺满，
+      // 底色不会透出（深色主题下即为黑屏），用户感知为无缝溶解，无闪黑、无闪白。
+      document.querySelectorAll("[data-carousel]").forEach((carousel) => {
+        const slides = Array.from(carousel.querySelectorAll(".shot-slide"));
+        if (slides.length < 2) return;
+
+        const INTERVAL_MS = 5000;
+        const FADE_MS = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 620;
+        let index = Math.max(0, slides.findIndex((s) => s.classList.contains("is-active")));
+        let leaveTimer = 0;
+
+        const swap = (next) => {
+          const cur = slides[index];
+          const nxt = slides[next];
+          if (!cur || !nxt || cur === nxt) return;
+
+          // 旧图退为垫底：仍然完全不透明，直到新图完全覆盖
+          cur.classList.remove("is-active");
+          cur.classList.add("is-leaving");
+          cur.setAttribute("aria-hidden", "true");
+
+          // 新图置于上层，从全透明起步
+          nxt.classList.remove("is-leaving");
+          nxt.style.transition = "none";
+          nxt.style.opacity = "0";
+          nxt.classList.add("is-active");
+          nxt.setAttribute("aria-hidden", "false");
+
+          // 连续两帧后再挂过渡，确保浏览器已接受起始状态，淡入才会真正发生
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              nxt.style.transition = `opacity ${FADE_MS}ms ease`;
+              nxt.style.opacity = "1";
+            });
+          });
+
+          // 淡入结束后再把旧图收起（延迟一点点，避免边界帧露底），并清掉内联样式
+          clearTimeout(leaveTimer);
+          leaveTimer = setTimeout(() => {
+            cur.classList.remove("is-leaving");
+            cur.style.transition = "";
+            cur.style.opacity = "";
+          }, FADE_MS + 60);
+
+          index = next;
+        };
+
+        setInterval(() => swap((index + 1) % slides.length), INTERVAL_MS);
+      });
+    </script>
+  </body>
+</html>

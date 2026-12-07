@@ -1,0 +1,250 @@
+---
+// Pi Test Tools 官网首页（单页静态）
+// 风格参照 ccswitch.io/zh：暖米色纸感背景 + 赤陶橙主色 + eyebrow 小标签 + 三列软卡片 + 应用截图浮窗。
+// 内容全部取自项目真实能力（README / 帮助文档），不虚构数字与功能。
+// hero 特性胶囊：与参考站一致用短标签排成一行
+const HERO_PILLS = ["七阶段", "可干预", "可追溯", "本地优先"];
+const CHECK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg>`;
+
+// 流水线：每个阶段的产出与「只解决什么」（阶段名与下方工作流步骤条一致）
+const PIPELINE: Array<{ stage: string; auto?: boolean; output: string; solves: string }> = [
+  { stage: "需求解析", auto: true, output: "结构化需求 REQ，逐字段置信度", solves: "原文说了什么，哪里没说清" },
+  { stage: "需求澄清", output: "需求理解、推断假设、最多 3 个问题", solves: "理解对不对，能不能写出可判定的用例" },
+  { stage: "需求分析", output: "功能点 FT：输入、输出、规则、异常、依赖", solves: "把规则写成可判定的条件" },
+  { stage: "知识库检索", output: "增强版功能点、业务依赖、风险提示", solves: "系统实际怎样" },
+  { stage: "生成测试点", output: "测试点 TP，带维度和方法", solves: "测什么，有没有漏" },
+  { stage: "生成测试用例", output: "用例 TC，至少 3 步，带测试数据", solves: "怎么执行，预期能不能判定" },
+  { stage: "用例评审", output: "语义问题、质量门禁、自动修复记录", solves: "哪些不能放行" },
+  { stage: "人工确认", output: "落库（草稿或确认）", solves: "人最终把关，结果回流知识库" },
+];
+
+// 核心思路：七条原则（标题 + 说明），对应「需求 → 用例」生成链路上的七个设计取舍
+const IDEAS = [
+  {
+    title: "逐层收敛，每一步只解决一个问题",
+    desc: "需求不会直接交给模型去写用例，中间加了一层测试点：测试点阶段只管「测什么、有没有漏」，用例阶段只管「怎么执行、预期能不能判定」。编号从需求、功能点、测试点到用例一路带着来源，任何一条用例都能回溯到它依据的需求和测试点。",
+  },
+  {
+    title: "先确认理解，再动手生成",
+    desc: "澄清阶段的第一个产出不是问题，而是「需求理解」：用几句话说明平台认为要测什么，并把原文写的和按行业惯例推断的分开列出。理解有偏差可以随时纠正；每轮最多 3 个问题、最多 3 轮，只问会改变用例设计的问题。与测试无关的输入会被直接拦下，不硬生成。",
+  },
+  {
+    title: "一切以「可判定」为标准",
+    desc: "从需求到用例，每一层都被约束成能判断真假的形状：业务规则是条件句，测试点用「前置、操作、预期」三段式，用例每一步都有可观察的预期结果。「操作成功」「符合预期」这类模糊说法会被质量门禁直接拦下。没有依据的地方按惯例补上，但一定标注「待确认」，不当作需求事实。",
+  },
+  {
+    title: "用知识库回答「系统实际怎样」",
+    desc: "需求只说明系统应该怎样。平台按功能点逐个检索项目知识库，融合向量与关键词，并补充 Wiki 链接、图谱路径和图片，其中最有价值的是历史用例里的真实操作路径。知识与需求冲突时以需求为准，同时写进风险提示；用例引用的知识来源必须真实来自检索结果，否则判为编造。",
+  },
+  {
+    title: "按维度系统设计，数量有预算",
+    desc: "测试点不是自由发挥。平台先判定 12 个测试维度中哪些适用：功能正确性和异常处理必须覆盖，有输入字段就要等价类，有范围限制就要边界值。阈值类边界必须成套，异常必须枚举到具体故障。每个功能点常规 3~8 条测试点，并按优先级自查维度覆盖率。",
+  },
+  {
+    title: "模型管语义，程序管对账",
+    desc: "覆盖率和统计数字不由模型计算。质量门禁用确定性规则检查测试点覆盖、步骤数、模糊预期、重复用例和边界是否成套，有阻断项就不能确认落库；模型评审只负责它查不了的语义问题。生成后先自查一次，评审不达标再自动修复，最多两轮，只改动被点名的用例。仍不达标才交给人。",
+  },
+  {
+    title: "每一步可干预，结果可回流",
+    desc: "每个阶段产出一份可编辑的快照，确认后才进入下一阶段；也可以切换到「完全访问」自动推进，门禁不过仍会停下。用例分「草稿」和「确认」两档落库。确认后的用例和澄清回答会回流知识库，成为下一次生成的依据。模型调用失败时会明确报错并重试，不会悄悄换成模板。",
+  },
+];
+
+// 生成测试用例介绍：右侧固定一个展示位，多张真实界面截图轮播
+// pos 为铺满时的裁切锚点：展示位固定 1.52（与澄清截图同比例），各图只裁掉空白或次要区域
+const SHOTS: Array<{ src: string; alt: string; width: number; height: number; pos?: string }> = [
+  {
+    src: "/shots/gen-stages.jpg",
+    alt: "用例生成工作台：需求澄清、需求分析、知识库检索、生成测试点、生成测试用例逐阶段推进，每个阶段都可确认后再生效",
+    width: 1920,
+    height: 1076,
+    pos: "left center",
+  },
+  {
+    src: "/shots/gen-clarify.jpg",
+    alt: "需求澄清阶段：先给出需求理解与按行业惯例补全的推断假设，再提出待确认问题",
+    width: 1920,
+    height: 1262,
+  },
+  {
+    src: "/shots/gen-welcome.png",
+    alt: "生成用例入口：输入测试需求，选择模型与访问权限后开始生成",
+    width: 2410,
+    height: 1428,
+  },
+];
+
+// 知识库：左栏为真实界面截图轮播（统一 1920×1262 比例，无外框）
+const KB_SHOTS: Array<{ src: string; alt: string }> = [
+  { src: "/shots/kb-overview.jpg", alt: "知识库概览：知识分块、Wiki 页面、图片与图谱节点的规模统计，以及所属项目与全局模式" },
+  { src: "/shots/kb-wiki.jpg", alt: "Wiki 页面：左侧按模块分组的页面树，右侧 Markdown 正文与编辑入口" },
+  { src: "/shots/kb-images.jpg", alt: "图片与描述：按 Wiki 页面分组的截图，每张都带自动生成的说明与来源编号" },
+  { src: "/shots/kb-graph.jpg", alt: "知识图谱：从 Wiki 页面、知识导入与历史用例中抽取的实体与关系网络" },
+  { src: "/shots/kb-chat.jpg", alt: "知识库问答：AI 先给出一句话定位与内容盘点，再按问题检索并标注来源" },
+];
+
+import Base from "../layouts/Base.astro";
+
+---
+
+
+
+<Base
+
+  title="Pi Test Tools"
+
+  description="面向测试工程师的 AI 用例生成平台，基于 Pi Agent SDK 二次开发。把「需求分析 → 测试用例」标准化、自动化：七个阶段串成一条可干预、可追溯的流水线，数据全部留在本机。"
+
+  active="home"
+
+>
+    <!-- ======================= Hero ======================= -->
+    <header class="hero" id="top">
+      <div class="wrap wrap-wide">
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <span class="badge">🎉 <b>v0.1.0</b> · 测试版</span>
+            <h1 class="hero-title"><img src="/logo.webp" alt="" width="64" height="64" /><span>Pi Test Tools</span></h1>
+            <p class="hero-sub">面向测试工程师的 AI 用例生成平台</p>
+            <ul class="hero-pills">
+              {HERO_PILLS.map((t) => (
+                <li class="pill" set:html={CHECK + t} />
+              ))}
+            </ul>
+            <div class="hero-cta">
+              <a class="btn btn-primary btn-lg" href="https://github.com/xiang-2026/Pi-Test-Tools/releases/tag/test" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+                免费下载
+              </a>
+              <a class="btn btn-ghost btn-lg" href="#features">
+                平台介绍
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m0 0-6-6m6 6-6 6"/></svg>
+              </a>
+            </div>
+            <p class="hero-note">Node.js ≥ 22.19 · macOS / Windows / Linux · SQLite 本地存储</p>
+          </div>
+          <div class="hero-shot reveal">
+            <div class="window">
+              <div class="window-bar"><i></i><i></i><i></i><span>首页 · 测试资产概览</span></div>
+              <img src="/shots/hero-dashboard.webp" alt="Pi Test Tools 首页：测试资产概览仪表盘，含用例分布、项目对比与编辑记录" width="1800" height="1021" fetchpriority="high" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ======================= 核心能力 ======================= -->
+    <section class="sec" id="features">
+      <div class="wrap">
+        <div class="feature-head reveal">
+          <h2>AI 生成测试用例智能平台</h2>
+          <p>基于 Pi Agent SDK 二次开发，把「需求分析 → 测试用例」的过程标准化、自动化：从解析需求到评审用例共七个阶段（可选可跳过），串成一条可干预、可追溯的流水线。模型负责语义理解，程序负责可计算的对账，每一步的产出人都能看、能改、能确认；没有依据的不编造，登记成待澄清。</p>
+        </div>
+
+        <div class="feature-block">
+          <div class="block-head reveal">
+            <h3>流水线</h3>
+          </div>
+          <table class="pipeline reveal">
+            <thead>
+              <tr>
+                <th scope="col">阶段</th>
+                <th scope="col">产出</th>
+                <th scope="col">这一步只解决</th>
+              </tr>
+            </thead>
+            <tbody>
+              {PIPELINE.map((row, i) => (
+                <tr>
+                  <td><span class="stage-no">{String(i + 1).padStart(2, "0")}</span>{row.stage}{row.auto && <span class="stage-tag">后台自动</span>}</td>
+                  <td data-label="产出">{row.output}</td>
+                  <td data-label="只解决">{row.solves}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="feature-block">
+          <div class="block-head reveal">
+            <h3>七条原则</h3>
+          </div>
+          <ol class="ideas">
+            {IDEAS.map((idea, i) => (
+              <li class="idea reveal">
+                <div>
+                  <span class="idea-no">{String(i + 1).padStart(2, "0")}</span>
+                  <h3>{idea.title}</h3>
+                </div>
+                <p>{idea.desc}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= 生成测试用例 ======================= -->
+    <section class="sec" id="generate">
+      <div class="wrap">
+        <div class="gen-grid">
+          <div class="gen-copy reveal">
+            <span class="gen-badge">生成测试用例</span>
+            <h2>需求 → AI → 测试用例</h2>
+            <p>每条用例都带来源链路：需求 → 功能点 → 测试点 → 用例，可逐层回溯；步骤、测试数据与预期结果齐全，「操作成功」这类模糊表述在评审阶段被质量门禁拦下。</p>
+          </div>
+          <div class="shot-carousel reveal" data-carousel role="group" aria-roledescription="carousel" aria-label="生成测试用例界面截图（自动轮播）">
+            <div class="shot-stage">
+              {SHOTS.map((shot, i) => (
+                <figure class:list={["shot-slide", i === 0 && "is-active"]} aria-hidden={i === 0 ? "false" : "true"}>
+                  <img src={shot.src} alt={shot.alt} width={shot.width} height={shot.height} style={`object-position: ${shot.pos ?? "center"}`} loading="eager" decoding="async" />
+                </figure>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= 知识库：管理 → 检索增强 ======================= -->
+    <section class="sec" id="knowledge">
+      <div class="wrap">
+        <div class="kb-grid">
+          <div class="kb-copy reveal">
+            <span class="kb-badge">知识库</span>
+            <h2>知识库：管理 → 检索增强</h2>
+            <p>知识库不是文档堆放处，而是「能被引用」的依据层：管理端把真实系统的规则、接口与历史用例沉淀成结构化知识，生成端按功能点把依据取回来，测试点与用例才建立在事实上。</p>
+          </div>
+          <div class="kb-media reveal" data-carousel role="group" aria-roledescription="carousel" aria-label="知识库界面截图（自动轮播）">
+            <div class="shot-stage">
+              {KB_SHOTS.map((shot, i) => (
+                <figure class:list={["shot-slide", i === 0 && "is-active"]} aria-hidden={i === 0 ? "false" : "true"}>
+                  <img src={shot.src} alt={shot.alt} width={1920} height={1262} loading="eager" decoding="async" />
+                </figure>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= 最终 CTA（对齐参考站：标题 + 一句说明 + 双按钮 + 平台说明） ======================= -->
+    <section class="cta" id="quickstart">
+      <div class="wrap">
+        <div class="reveal">
+          <h2>准备好体验 AI 生成<br />测试用例了吗？</h2>
+          <p class="cta-sub">下载 Pi Test Tools，开启 AI 编写用例工作流的新方式</p>
+          <div class="cta-actions">
+            <a class="cta-btn cta-btn-primary" href="https://github.com/xiang-2026/Pi-Test-Tools/releases/tag/test" target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /><path d="M12 15V3" /></svg>
+              立即下载
+            </a>
+            <a class="cta-btn cta-btn-ghost" href="https://github.com/xiang-2026/Pi-Test-Tools" target="_blank" rel="noopener noreferrer">
+              查看 GitHub
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7" /><path d="M9 7h8v8" /></svg>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+</Base>

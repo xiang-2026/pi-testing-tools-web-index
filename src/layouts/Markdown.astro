@@ -1,0 +1,44 @@
+---
+// Markdown 页面外壳：复用全站导航 / 页脚，左侧为版本目录，正文由 Markdown 渲染
+import Base from "./Base.astro";
+
+interface Props {
+  frontmatter: {
+    title: string;
+    description: string;
+    version?: string;
+  };
+}
+
+// 新增版本时：按时间倒序在此追加一项，并新增对应的 Markdown 页面
+const VERSIONS = [{ version: "v0.1.0", href: "/changelog" }];
+
+// Markdown 页面的 frontmatter 由 Astro 统一挂到 Astro.props.frontmatter 下
+const { frontmatter } = Astro.props;
+const { title, description, version } = frontmatter;
+---
+
+<Base title={title} description={description} active="changelog">
+  <div class="wrap doc-layout">
+    <aside class="ver-nav" aria-label="版本列表">
+      <div class="ver-nav-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M12 3H6.5A3.5 3.5 0 0 0 3 6.5v0A3.5 3.5 0 0 0 6.5 10H12M12 21h5.5a3.5 3.5 0 0 0 3.5-3.5v0a3.5 3.5 0 0 0-3.5-3.5H12"/></svg>
+        <span>版本列表</span>
+      </div>
+      <nav class="ver-list">
+        {VERSIONS.map((item) => (
+          <a
+            class:list={["ver-item", item.version === version && "is-current"]}
+            href={item.href}
+            aria-current={item.version === version ? "page" : undefined}
+          >
+            <span class="chev" aria-hidden="true">›</span>{item.version}
+          </a>
+        ))}
+      </nav>
+    </aside>
+    <main class="md-page">
+      <slot />
+    </main>
+  </div>
+</Base>
