@@ -12,29 +12,7 @@ Pi Test Tools（测试用例智能生产平台）官网首页。基于 [Astro](h
 
 ## 界面预览
 
-### 首页
-
 ![首页首屏：Hero 与测试资产概览](docs/preview-hero.png)
-
-### 生成用例
-
-<p align="center">
-  <img src="public/shots/gen-welcome.png" width="72%" alt="生成入口"><br>
-  <img src="public/shots/gen-stages.jpg" width="49%" alt="阶段推进">
-  <img src="public/shots/gen-clarify.jpg" width="49%" alt="需求澄清">
-</p>
-
-### 知识库
-
-<p align="center">
-  <img src="public/shots/kb-overview.jpg" width="49%" alt="知识库概览">
-  <img src="public/shots/kb-wiki.jpg" width="49%" alt="Wiki 词条">
-  <br>
-  <img src="public/shots/kb-images.jpg" width="49%" alt="图片与描述">
-  <img src="public/shots/kb-graph.jpg" width="49%" alt="知识图谱">
-  <br>
-  <img src="public/shots/kb-chat.jpg" width="72%" alt="AI 对话">
-</p>
 
 ## 命令
 
